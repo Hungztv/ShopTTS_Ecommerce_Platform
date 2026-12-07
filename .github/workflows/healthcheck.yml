@@ -1,0 +1,44 @@
+name: Scheduled Backend & DB Healthcheck
+
+on:
+  schedule:
+    # Run every 3 days at 02:00 UTC (09:00 GMT+7) to keep Supabase Free tier active
+    - cron: '0 2 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  healthcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ping Backend /health/db (with Render cold-start retry)
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL || 'https://shopx-api.onrender.com' }}
+        run: |
+          BASE_URL="${BACKEND_URL%/}"
+          ENDPOINT="${BASE_URL}/health/db"
+          echo "Checking endpoint: ${ENDPOINT}"
+
+          MAX_ATTEMPTS=4
+          for i in $(seq 1 $MAX_ATTEMPTS); do
+            echo "Attempt ${i}/${MAX_ATTEMPTS}..."
+            HTTP_CODE=$(curl -sS -o response.json -w "%{http_code}" --max-time 90 "${ENDPOINT}" || echo "000")
+            echo "HTTP Status: ${HTTP_CODE}"
+            if [ -f response.json ]; then
+              cat response.json
+              echo ""
+            fi
+
+            if [ "${HTTP_CODE}" -eq 200 ]; then
+              echo "✅ Backend & Supabase DB healthcheck passed!"
+              exit 0
+            fi
+
+            if [ "${i}" -lt "${MAX_ATTEMPTS}" ]; then
+              echo "⏳ Server may still be waking up from Render Free cold start. Waiting 20s before retry..."
+              sleep 20
+            fi
+          done
+
+          echo "❌ Healthcheck failed after ${MAX_ATTEMPTS} attempts."
+          exit 1

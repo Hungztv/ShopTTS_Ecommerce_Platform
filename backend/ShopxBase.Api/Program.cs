@@ -1,6 +1,7 @@
 using ShopxBase.Application.Extensions;
 using ShopxBase.Infrastructure.Extensions;
 using ShopxBase.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -377,6 +378,31 @@ app.UseSwaggerUI(c =>
 
 // Health check endpoint for Render.com
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }));
+
+// Database health check endpoint (lightweight SELECT 1 to keep Supabase active & verify connectivity)
+app.MapGet("/health/db", async (ShopxBaseDbContext dbContext, CancellationToken cancellationToken) =>
+{
+    var startedAt = DateTime.UtcNow;
+    try
+    {
+        await dbContext.Database.ExecuteSqlRawAsync("SELECT 1;", cancellationToken);
+        var elapsedMs = (int)(DateTime.UtcNow - startedAt).TotalMilliseconds;
+        return Results.Ok(new
+        {
+            status = "healthy",
+            database = "connected",
+            latencyMs = elapsedMs,
+            timestamp = DateTime.UtcNow
+        });
+    }
+    catch (Exception ex)
+    {
+        return Results.Problem(
+            title: "Database health check failed",
+            detail: app.Environment.IsDevelopment() ? ex.Message : "Unable to reach PostgreSQL database.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}).AllowAnonymous();
 
 if (!app.Environment.IsDevelopment())
 {
