@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   ArrowLeftRight,
   Trash2,
   Loader2,
   ArrowLeft,
   Star,
-  ShoppingCart,
+  ShoppingBag,
   X,
+  Trophy,
+  Award,
 } from "lucide-react";
 import { useCompare } from "@/contexts/CompareContext";
 import { useCart } from "@/contexts/CartContext";
@@ -27,6 +29,20 @@ export default function ComparePage() {
   useEffect(() => {
     if (isAuthenticated) fetchCompare();
   }, [isAuthenticated, fetchCompare]);
+
+  const items = compare?.items ?? [];
+
+  // Smart highlights: lowest price & highest rating
+  const { bestPriceId, bestRatingId } = useMemo(() => {
+    if (items.length < 2) return { bestPriceId: null, bestRatingId: null };
+    let lowest = items[0];
+    let highest = items[0];
+    for (const item of items) {
+      if (item.productPrice < lowest.productPrice) lowest = item;
+      if (item.averageScore > highest.averageScore) highest = item;
+    }
+    return { bestPriceId: lowest.id, bestRatingId: highest.id };
+  }, [items]);
 
   const handleClearAll = async () => {
     if (!confirm("Xóa tất cả sản phẩm so sánh?")) return;
@@ -49,62 +65,57 @@ export default function ComparePage() {
     });
   };
 
-  // --- NOT AUTHENTICATED ---
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-        <div className="max-w-7xl mx-auto px-4 py-20 text-center">
-          <ArrowLeftRight className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-white mb-2">
+      <div className="min-h-[65vh] bg-[var(--bg-secondary)] flex items-center justify-center px-4">
+        <div className="text-center max-w-sm">
+          <div className="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-5">
+            <ArrowLeftRight className="w-8 h-8" />
+          </div>
+          <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white mb-2">
             Đăng nhập để so sánh sản phẩm
           </h2>
-          <p className="text-slate-500 mb-6">
-            Bạn cần đăng nhập để sử dụng tính năng so sánh
+          <p className="text-sm text-slate-500 mb-6">
+            Đối chiếu giá bán, đánh giá và thông số lên đến 5 sản phẩm cùng lúc.
           </p>
-          <Link href="/login" className="btn-primary px-8 py-3">
-            Đăng nhập
+          <Link href="/login" className="btn-primary text-sm">
+            Đăng nhập ngay
           </Link>
         </div>
       </div>
     );
   }
 
-  // --- LOADING ---
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
+      <div className="min-h-[65vh] bg-[var(--bg-secondary)] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
       </div>
     );
   }
 
-  const items = compare?.items ?? [];
-
-  // --- EMPTY ---
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-        <div className="max-w-7xl mx-auto px-4 py-20 text-center">
-          <ArrowLeftRight className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-white mb-2">
-            Chưa có sản phẩm để so sánh
+      <div className="min-h-[65vh] bg-[var(--bg-secondary)] flex items-center justify-center px-4">
+        <div className="text-center max-w-sm">
+          <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-5">
+            <ArrowLeftRight className="w-8 h-8" />
+          </div>
+          <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white mb-2">
+            Chưa có sản phẩm so sánh
           </h2>
-          <p className="text-slate-500 mb-6">
-            Thêm sản phẩm vào danh sách so sánh từ trang sản phẩm
+          <p className="text-sm text-slate-500 mb-6">
+            Nhấn nút So sánh trên bất kỳ sản phẩm nào để đối chiếu trực quan tại đây.
           </p>
-          <Link
-            href="/products"
-            className="btn-primary px-8 py-3 inline-flex items-center gap-2"
-          >
-            <ShoppingCart className="w-4 h-4" />
-            Xem sản phẩm
+          <Link href="/products" className="btn-primary text-sm">
+            <ShoppingBag className="w-4 h-4" />
+            Khám phá sản phẩm
           </Link>
         </div>
       </div>
     );
   }
 
-  // --- Comparison Rows ---
   const rows: {
     label: string;
     render: (item: (typeof items)[0]) => React.ReactNode;
@@ -112,35 +123,58 @@ export default function ComparePage() {
     {
       label: "Hình ảnh",
       render: (item) => (
-        <Link href={item.productSlug ? `/products/${item.productSlug}` : `/products/${item.productId}`}>
-          <img
-            src={item.productImage}
-            alt={item.productName}
-            className="w-full h-40 object-cover rounded-xl hover:scale-105 transition-transform"
-          />
-        </Link>
+        <div className="space-y-2">
+          <div className="flex items-center justify-center gap-1.5 min-h-[22px]">
+            {item.id === bestPriceId && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                <Trophy className="w-3 h-3" />
+                Giá tốt nhất
+              </span>
+            )}
+            {item.id === bestRatingId && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 text-[10px] font-bold">
+                <Award className="w-3 h-3" />
+                Điểm cao nhất
+              </span>
+            )}
+          </div>
+          <Link
+            href={
+              item.productSlug ? `/products/${item.productSlug}` : `/products/${item.productId}`
+            }
+            className="block"
+          >
+            <img
+              src={item.productImage}
+              alt={item.productName}
+              className="w-full h-40 object-cover rounded-xl hover:scale-[1.03] transition-transform"
+            />
+          </Link>
+        </div>
       ),
     },
     {
-      label: "Tên sản phẩm",
+      label: "Sản phẩm",
       render: (item) => (
         <Link
-          href={item.productSlug ? `/products/${item.productSlug}` : `/products/${item.productId}`}
-          className="font-semibold text-slate-800 dark:text-white hover:text-violet-600 transition-colors line-clamp-2"
+          href={
+            item.productSlug ? `/products/${item.productSlug}` : `/products/${item.productId}`
+          }
+          className="font-display font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors line-clamp-2 text-sm"
         >
           {item.productName}
         </Link>
       ),
     },
     {
-      label: "Giá",
+      label: "Giá bán",
       render: (item) => (
         <div>
-          <span className="text-lg font-bold bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
+          <span className="font-mono text-lg font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">
             {formatPrice(item.productPrice)}
           </span>
           {item.productCapitalPrice > item.productPrice && (
-            <span className="block text-sm text-slate-400 line-through">
+            <span className="block font-mono text-xs text-slate-400 line-through tabular-nums">
               {formatPrice(item.productCapitalPrice)}
             </span>
           )}
@@ -150,7 +184,7 @@ export default function ComparePage() {
     {
       label: "Thương hiệu",
       render: (item) => (
-        <span className="text-sm text-slate-600 dark:text-slate-300">
+        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
           {item.brandName}
         </span>
       ),
@@ -158,7 +192,7 @@ export default function ComparePage() {
     {
       label: "Danh mục",
       render: (item) => (
-        <span className="text-sm text-violet-600 dark:text-violet-400 font-medium">
+        <span className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold">
           {item.categoryName}
         </span>
       ),
@@ -166,9 +200,9 @@ export default function ComparePage() {
     {
       label: "Đánh giá",
       render: (item) => (
-        <div className="flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1.5">
           <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-          <span className="font-medium text-sm">{item.averageScore.toFixed(1)}</span>
+          <span className="font-mono font-bold text-sm">{item.averageScore.toFixed(1)}</span>
           <span className="text-xs text-slate-400">({item.ratingCount})</span>
         </div>
       ),
@@ -177,10 +211,10 @@ export default function ComparePage() {
       label: "Tình trạng",
       render: (item) => (
         <span
-          className={`px-2.5 py-1 text-xs font-semibold rounded-full ${
+          className={`px-2.5 py-1 text-xs font-bold rounded-full ${
             item.isInStock
-              ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600"
-              : "bg-red-50 dark:bg-red-900/20 text-red-500"
+              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
+              : "bg-rose-50 dark:bg-rose-950/40 text-rose-500"
           }`}
         >
           {item.isInStock ? "Còn hàng" : "Hết hàng"}
@@ -190,7 +224,7 @@ export default function ComparePage() {
     {
       label: "Đã bán",
       render: (item) => (
-        <span className="text-sm text-slate-600 dark:text-slate-300">
+        <span className="font-mono text-sm font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
           {item.productSoldOut.toLocaleString()}
         </span>
       ),
@@ -198,7 +232,7 @@ export default function ComparePage() {
     {
       label: "Mô tả",
       render: (item) => (
-        <p className="text-sm text-slate-500 line-clamp-4">
+        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-4 leading-relaxed text-left">
           {item.productDescription || "—"}
         </p>
       ),
@@ -206,30 +240,33 @@ export default function ComparePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+    <div className="min-h-screen bg-[var(--bg-secondary)] py-8">
+      <div className="max-w-7xl mx-auto px-4">
+        <div className="flex items-center justify-between mb-6 gap-4">
           <div className="flex items-center gap-3">
             <Link
               href="/products"
-              className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-2.5 rounded-xl bg-white dark:bg-[#111520] border border-slate-200 dark:border-slate-800 hover:border-blue-500 transition-colors"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 h-4" />
             </Link>
             <div>
-              <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
-                So sánh sản phẩm
+              <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                So sánh sản phẩm thông minh
               </h1>
-              <p className="text-sm text-slate-500">
-                {items.length}/{compare?.maxItems ?? 5} sản phẩm
+              <p className="text-xs sm:text-sm text-slate-500">
+                Đang đối chiếu{" "}
+                <strong className="font-mono">
+                  {items.length}/{compare?.maxItems ?? 5}
+                </strong>{" "}
+                sản phẩm
               </p>
             </div>
           </div>
           <button
             onClick={handleClearAll}
             disabled={isClearing}
-            className="flex items-center gap-2 px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
           >
             {isClearing ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -240,23 +277,22 @@ export default function ComparePage() {
           </button>
         </div>
 
-        {/* Comparison Table */}
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[600px]">
+          <table className="w-full min-w-[640px]">
             <thead>
               <tr>
-                <th className="text-left p-4 w-32 text-sm font-semibold text-slate-500 border-b border-slate-100 dark:border-slate-800">
+                <th className="text-left p-4 w-36 text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
                   Tiêu chí
                 </th>
                 {items.map((item) => (
                   <th
                     key={item.id}
                     className="p-4 text-center border-b border-slate-100 dark:border-slate-800 relative"
-                    style={{ minWidth: 200 }}
+                    style={{ minWidth: 210 }}
                   >
                     <button
                       onClick={() => removeItem(item.id)}
-                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center hover:bg-red-100 hover:text-red-500 transition-colors"
+                      className="absolute top-3 right-3 w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center hover:bg-rose-100 hover:text-rose-500 transition-colors cursor-pointer"
                       title="Xóa"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -270,12 +306,10 @@ export default function ComparePage() {
                 <tr
                   key={row.label}
                   className={
-                    idx % 2 === 0
-                      ? "bg-slate-50/50 dark:bg-slate-800/20"
-                      : ""
+                    idx % 2 === 0 ? "bg-slate-50/50 dark:bg-slate-900/40" : ""
                   }
                 >
-                  <td className="p-4 text-sm font-medium text-slate-500 border-r border-slate-100 dark:border-slate-800">
+                  <td className="p-4 text-xs font-bold uppercase tracking-wider text-slate-500 border-r border-slate-100 dark:border-slate-800">
                     {row.label}
                   </td>
                   {items.map((item) => (
@@ -288,10 +322,9 @@ export default function ComparePage() {
                   ))}
                 </tr>
               ))}
-              {/* Add to cart row */}
-              <tr className="border-t border-slate-200 dark:border-slate-700">
-                <td className="p-4 text-sm font-medium text-slate-500 border-r border-slate-100 dark:border-slate-800">
-                  Hành động
+              <tr className="border-t border-slate-200 dark:border-slate-800">
+                <td className="p-4 text-xs font-bold uppercase tracking-wider text-slate-500 border-r border-slate-100 dark:border-slate-800">
+                  Thao tác
                 </td>
                 {items.map((item) => {
                   const alreadyInCart = isInCart(item.productId);
@@ -304,9 +337,9 @@ export default function ComparePage() {
                           addingToCartIds.has(item.productId) ||
                           alreadyInCart
                         }
-                        className={`w-full py-2.5 text-sm font-medium rounded-xl transition-all ${
+                        className={`w-full py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
                           alreadyInCart
-                            ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 border border-emerald-200 dark:border-emerald-800"
+                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
                             : !item.isInStock
                             ? "bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
                             : "btn-primary"
@@ -315,7 +348,7 @@ export default function ComparePage() {
                         {addingToCartIds.has(item.productId) ? (
                           <Loader2 className="w-4 h-4 animate-spin mx-auto" />
                         ) : alreadyInCart ? (
-                          "✓ Đã trong giỏ"
+                          "Đã trong giỏ"
                         ) : item.isInStock ? (
                           "Thêm vào giỏ"
                         ) : (

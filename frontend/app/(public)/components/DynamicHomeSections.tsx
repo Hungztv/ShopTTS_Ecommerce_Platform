@@ -1,20 +1,27 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { Zap, Sparkles, TrendingUp, Clock, Compass } from 'lucide-react';
-import ProductCard from '@/components/ui/ProductCard';
-import { SectionHeader } from './SectionHeader';
-import { Product } from '@/lib/services/public-api';
-import { mapProduct, mapRecommendedProduct } from '@/lib/utils/product-mapper';
-import { getHomeFeed, RecommendedProduct, PersonalizedHomeFeed } from '@/lib/services/behavior-service';
-import { useAuth } from '@/contexts/AuthContext';
+import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
+import ProductCard from "@/components/ui/ProductCard";
+import FlashSaleCountdown from "@/components/ui/FlashSaleCountdown";
+import Reveal from "@/components/ui/Reveal";
+import { SectionHeader } from "./SectionHeader";
+import type { Product } from "@/lib/services/public-api";
+import { mapProduct, mapRecommendedProduct } from "@/lib/utils/product-mapper";
+import {
+  getHomeFeed,
+  type RecommendedProduct,
+  type PersonalizedHomeFeed,
+} from "@/lib/services/behavior-service";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface DynamicHomeSectionsProps {
   initialFlashDeals: Product[];
   initialTrending: Product[];
   initialNewArrivals: Product[];
 }
+
+type DiscoverySort = "featured" | "price-asc" | "rating-desc";
 
 export default function DynamicHomeSections({
   initialFlashDeals,
@@ -29,7 +36,7 @@ export default function DynamicHomeSections({
   const [recentlyViewed, setRecentlyViewed] = useState<RecommendedProduct[]>([]);
   const [preferredCategories, setPreferredCategories] = useState<string[]>([]);
   const [hasPersonalizedData, setHasPersonalizedData] = useState(false);
-  const [loadedPersonalized, setLoadedPersonalized] = useState(false);
+  const [trendingSort, setTrendingSort] = useState<DiscoverySort>("featured");
 
   useEffect(() => {
     let isMounted = true;
@@ -39,15 +46,35 @@ export default function DynamicHomeSections({
         if (!isMounted) return;
 
         if (feed) {
-          setRecommended(feed.recommendedForYou && feed.recommendedForYou.length > 0 ? feed.recommendedForYou : []);
-          setRecentlyViewed(feed.recentlyViewed && feed.recentlyViewed.length > 0 ? feed.recentlyViewed : []);
+          setRecommended(
+            feed.recommendedForYou && feed.recommendedForYou.length > 0
+              ? feed.recommendedForYou
+              : []
+          );
+          setRecentlyViewed(
+            feed.recentlyViewed && feed.recentlyViewed.length > 0
+              ? feed.recentlyViewed
+              : []
+          );
 
           if (feed.hasPersonalizedData) {
             setHasPersonalizedData(true);
             setPreferredCategories(feed.preferredCategories || []);
-            setFlashDeals(feed.flashSale && feed.flashSale.length > 0 ? feed.flashSale : initialFlashDeals);
-            setNewArrivals(feed.newArrivals && feed.newArrivals.length > 0 ? feed.newArrivals : initialNewArrivals);
-            setTrending(feed.trending && feed.trending.length > 0 ? feed.trending : initialTrending);
+            setFlashDeals(
+              feed.flashSale && feed.flashSale.length > 0
+                ? feed.flashSale
+                : initialFlashDeals
+            );
+            setNewArrivals(
+              feed.newArrivals && feed.newArrivals.length > 0
+                ? feed.newArrivals
+                : initialNewArrivals
+            );
+            setTrending(
+              feed.trending && feed.trending.length > 0
+                ? feed.trending
+                : initialTrending
+            );
           } else {
             setHasPersonalizedData(false);
             setPreferredCategories([]);
@@ -55,19 +82,9 @@ export default function DynamicHomeSections({
             setNewArrivals(initialNewArrivals);
             setTrending(initialTrending);
           }
-        } else {
-          setRecommended([]);
-          setRecentlyViewed([]);
-          setHasPersonalizedData(false);
-          setPreferredCategories([]);
-          setFlashDeals(initialFlashDeals);
-          setNewArrivals(initialNewArrivals);
-          setTrending(initialTrending);
         }
-
-        setLoadedPersonalized(true);
       } catch (err) {
-        console.warn('[DynamicHomeSections] Error loading personalized feed:', err);
+        console.warn("[DynamicHomeSections] Error loading personalized feed:", err);
       }
     };
 
@@ -77,175 +94,178 @@ export default function DynamicHomeSections({
     };
   }, [user?.id, initialFlashDeals, initialTrending, initialNewArrivals]);
 
-  const renderCard = (item: any) => {
-    if ('highlightBadge' in item || 'averageScore' in item) {
-      return <ProductCard key={item.id} {...mapRecommendedProduct(item)} />;
+  const sortedTrending = useMemo(() => {
+    const list = [...trending];
+    if (trendingSort === "price-asc") {
+      return list.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
     }
-    return <ProductCard key={item.id} {...mapProduct(item)} />;
+    if (trendingSort === "rating-desc") {
+      return list.sort(
+        (a, b) =>
+          (b.averageRating ?? b.averageScore ?? 0) -
+          (a.averageRating ?? a.averageScore ?? 0)
+      );
+    }
+    return list;
+  }, [trending, trendingSort]);
+
+  const renderCard = (item: any, showDealBar = false) => {
+    if ("highlightBadge" in item || "averageScore" in item) {
+      return (
+        <ProductCard
+          key={item.id}
+          {...mapRecommendedProduct(item)}
+          showDealBar={showDealBar}
+        />
+      );
+    }
+    return (
+      <ProductCard
+        key={item.id}
+        {...mapProduct(item)}
+        showDealBar={showDealBar}
+      />
+    );
   };
 
   return (
     <>
-      {/* ══════════════════ 1. GỢI Ý DÀNH CHO BẠN (AI RECOMMENDATION) ══════════════════ */}
+      {/* Personalized Recommendations */}
       {recommended.length > 0 && (
-        <section className="py-8 md:py-10 bg-gradient-to-b from-violet-50/40 to-transparent dark:from-violet-950/10 dark:to-transparent">
-          <div className="max-w-7xl mx-auto px-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-200 dark:shadow-none">
-                  <Sparkles className="w-5 h-5 text-white animate-pulse" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-xl md:text-2xl font-bold text-slate-800 dark:text-white">
-                      Gợi ý dành riêng cho bạn
-                    </h2>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300">
-                      AI Personalized
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {hasPersonalizedData && preferredCategories.length > 0
-                      ? `Được cá nhân hóa theo sở thích: ${preferredCategories.join(', ')}`
-                      : 'Tuyển chọn sản phẩm chất lượng cao phù hợp nhất với bạn'}
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/products"
-                className="hidden sm:inline-flex items-center text-sm text-violet-600 hover:text-violet-700 font-medium transition-colors"
-              >
-                Khám phá thêm →
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {recommended.slice(0, 5).map((p) => renderCard(p))}
-            </div>
-
-            <div className="mt-4 sm:hidden text-center">
-              <Link href="/products" className="text-violet-600 font-medium text-sm">
-                Khám phá thêm →
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Divider */}
-      <div className="max-w-7xl mx-auto px-4"><hr className="border-slate-200 dark:border-slate-700" /></div>
-
-      {/* ══════════════════ 2. FLASH SALE ══════════════════ */}
-      <section className="py-8 md:py-10">
-        <div className="max-w-7xl mx-auto px-4">
-          <SectionHeader
-            icon={Zap}
-            iconColor="bg-gradient-to-br from-rose-500 to-orange-500"
-            title="Flash Sale"
-            subtitle={
-              hasPersonalizedData
-                ? 'Ưu đãi sốc được ưu tiên theo sở thích của bạn'
-                : 'Giá tốt - Số lượng có hạn'
-            }
-            href="/products?sortBy=price&sortOrder=asc"
-          />
-          {flashDeals.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {flashDeals.slice(0, 5).map((product) => renderCard(product))}
-            </div>
-          ) : (
-            <p className="text-center text-slate-500 py-8">Chưa có sản phẩm nào</p>
-          )}
-          <div className="mt-4 sm:hidden text-center">
-            <Link href="/products" className="text-violet-600 font-medium text-sm">
-              Xem tất cả sản phẩm →
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Divider */}
-      <div className="max-w-7xl mx-auto px-4"><hr className="border-slate-200 dark:border-slate-700" /></div>
-
-      {/* ══════════════════ 3. HÀNG MỚI VỀ ══════════════════ */}
-      <section className="py-8 md:py-10">
-        <div className="max-w-7xl mx-auto px-4">
-          <SectionHeader
-            icon={Sparkles}
-            iconColor="bg-gradient-to-br from-emerald-500 to-teal-600"
-            title="Hàng mới về"
-            subtitle={
-              hasPersonalizedData
-                ? 'Sản phẩm mới nhất phù hợp với nhu cầu bạn quan tâm'
-                : 'Cập nhật mới nhất mỗi ngày'
-            }
-            href="/products?sortBy=createdAt&sortOrder=desc"
-          />
-          {newArrivals.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {newArrivals.slice(0, 5).map((product) => renderCard(product))}
-            </div>
-          ) : (
-            <p className="text-center text-slate-500 py-8">Chưa có sản phẩm nào</p>
-          )}
-          <div className="mt-4 sm:hidden text-center">
-            <Link href="/products" className="text-violet-600 font-medium text-sm">
-              Xem tất cả sản phẩm →
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Divider */}
-      <div className="max-w-7xl mx-auto px-4"><hr className="border-slate-200 dark:border-slate-700" /></div>
-
-      {/* ══════════════════ 4. XU HƯỚNG HÔM NAY ══════════════════ */}
-      <section className="py-8 md:py-10">
-        <div className="max-w-7xl mx-auto px-4">
-          <SectionHeader
-            icon={TrendingUp}
-            iconColor="bg-gradient-to-br from-violet-500 to-purple-600"
-            title="Xu hướng hôm nay"
-            subtitle={
-              hasPersonalizedData
-                ? 'Sản phẩm thịnh hành được cộng đồng quan tâm nhất theo gu của bạn'
-                : 'Sản phẩm được quan tâm nhiều nhất'
-            }
-            href="/products"
-          />
-          {trending.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {trending.slice(0, 5).map((product) => renderCard(product))}
-            </div>
-          ) : (
-            <p className="text-center text-slate-500 py-8">Chưa có sản phẩm nào</p>
-          )}
-          <div className="mt-4 sm:hidden text-center">
-            <Link href="/products" className="text-violet-600 font-medium text-sm">
-              Xem tất cả sản phẩm →
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ══════════════════ 5. ĐÃ XEM GẦN ĐÂY ══════════════════ */}
-      {recentlyViewed.length > 0 && (
-        <>
-          <div className="max-w-7xl mx-auto px-4"><hr className="border-slate-200 dark:border-slate-700" /></div>
-          <section className="py-8 md:py-10 bg-slate-100/50 dark:bg-slate-800/30">
+        <Reveal>
+          <section className="py-8">
             <div className="max-w-7xl mx-auto px-4">
               <SectionHeader
-                icon={Clock}
-                iconColor="bg-gradient-to-br from-sky-500 to-blue-600"
-                title="Sản phẩm đã xem gần đây"
-                subtitle="Dễ dàng xem lại các sản phẩm bạn vừa tham khảo"
+                eyebrow="00 / GỢI Ý CÁ NHÂN HÓA"
+                title="Dành riêng cho bạn"
+                subtitle={
+                  hasPersonalizedData && preferredCategories.length > 0
+                    ? `Dựa trên danh mục bạn quan tâm: ${preferredCategories.join(", ")}`
+                    : "Những lựa chọn có điểm đánh giá cao phù hợp nhất với bạn"
+                }
+                href="/products"
+              />
+
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {recommended.slice(0, 5).map((p) => renderCard(p))}
+              </div>
+            </div>
+          </section>
+        </Reveal>
+      )}
+
+      {/* 01 / Flash Sale */}
+      <Reveal>
+        <section className="py-8">
+          <div className="max-w-7xl mx-auto px-4">
+            <SectionHeader
+              eyebrow="01 / FLASH SALE"
+              title="Ưu đãi khung giờ vàng"
+              subtitle="Giá tốt giới hạn số lượng · Cập nhật mỗi khung giờ"
+              badge={<FlashSaleCountdown compact />}
+              href="/deals"
+            />
+
+            {flashDeals.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {flashDeals.slice(0, 5).map((product) => renderCard(product, true))}
+              </div>
+            ) : (
+              <div className="card py-12 px-6 text-center text-sm text-[#525866] dark:text-[#9CA3AF]">
+                Hiện chưa tải được danh sách Flash Sale từ máy chủ.{" "}
+                <Link href="/products" className="text-blue-700 dark:text-blue-400 font-semibold hover:underline">
+                  Xem toàn bộ sản phẩm
+                </Link>
+              </div>
+            )}
+          </div>
+        </section>
+      </Reveal>
+
+      {/* 02 / New Arrivals */}
+      <Reveal>
+        <section className="py-8">
+          <div className="max-w-7xl mx-auto px-4">
+            <SectionHeader
+              eyebrow="02 / MỚI LÊN KỆ"
+              title="Hàng mới về hôm nay"
+              subtitle="Sản phẩm chính hãng mới nhất từ các gian hàng đối tác"
+              href="/products?sortBy=createdAt&sortOrder=desc"
+            />
+            {newArrivals.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {newArrivals.slice(0, 5).map((product) => renderCard(product))}
+              </div>
+            ) : (
+              <p className="text-center text-[#868C98] py-8 text-sm">
+                Chưa có sản phẩm mới
+              </p>
+            )}
+          </div>
+        </section>
+      </Reveal>
+
+      {/* 03 / Trending */}
+      <Reveal>
+        <section className="py-8">
+          <div className="max-w-7xl mx-auto px-4">
+            <SectionHeader
+              eyebrow="03 / XU HƯỚNG"
+              title="Đang được quan tâm"
+              subtitle="Top sản phẩm bán chạy và được đánh giá cao trên ShopTTS"
+              rightSlot={
+                <div className="inline-flex items-center p-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-semibold">
+                  {[
+                    { key: "featured" as const, label: "Nổi bật" },
+                    { key: "price-asc" as const, label: "Giá tốt" },
+                    { key: "rating-desc" as const, label: "Đánh giá cao" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      onClick={() => setTrendingSort(opt.key)}
+                      className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                        trendingSort === opt.key
+                          ? "bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116]"
+                          : "text-[#525866] dark:text-[#9CA3AF] hover:text-[#0E1116] dark:hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              }
+              href="/products"
+            />
+
+            {sortedTrending.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {sortedTrending.slice(0, 5).map((product) => renderCard(product))}
+              </div>
+            ) : (
+              <p className="text-center text-[#868C98] py-8 text-sm">
+                Chưa có sản phẩm xu hướng
+              </p>
+            )}
+          </div>
+        </section>
+      </Reveal>
+
+      {/* Recently Viewed */}
+      {recentlyViewed.length > 0 && (
+        <Reveal>
+          <section className="py-8">
+            <div className="max-w-7xl mx-auto px-4">
+              <SectionHeader
+                eyebrow="LỊCH SỬ XEM"
+                title="Sản phẩm bạn vừa xem"
+                subtitle="Quay lại nhanh các mẫu bạn vừa tham khảo"
               />
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {recentlyViewed.slice(0, 5).map((product) => renderCard(product))}
               </div>
             </div>
           </section>
-        </>
+        </Reveal>
       )}
     </>
   );

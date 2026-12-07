@@ -467,6 +467,20 @@ export default function ChatBotWidget() {
     }
   }, [isOpen]);
 
+  // ── Listen for external open trigger (Header / Hero / Command Palette) ──
+  useEffect(() => {
+    const handleExternalOpen = (e: Event) => {
+      const customEvent = e as CustomEvent<{ prompt?: string }>;
+      setIsOpen(true);
+      if (customEvent.detail?.prompt) {
+        setInput(customEvent.detail.prompt);
+      }
+    };
+    window.addEventListener("shoptts:open-chatbot", handleExternalOpen);
+    return () =>
+      window.removeEventListener("shoptts:open-chatbot", handleExternalOpen);
+  }, []);
+
   // ── Build history for API ──
   const apiHistory = useMemo(() => {
     return messages

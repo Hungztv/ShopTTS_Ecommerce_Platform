@@ -5,9 +5,6 @@ import { useCompare } from "@/contexts/CompareContext";
 import { useAuth } from "@/contexts/AuthContext";
 import Link from "next/link";
 
-/**
- * CompareBar – fixed bottom bar hiển thị khi có sản phẩm trong danh sách so sánh
- */
 export default function CompareBar() {
   const { compare, compareCount, maxItems, removeItem } = useCompare();
   const { isAuthenticated } = useAuth();
@@ -17,58 +14,51 @@ export default function CompareBar() {
   const items = compare?.items ?? [];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-700 shadow-[0_-4px_20px_rgba(0,0,0,0.1)]">
-      <div className="max-w-7xl mx-auto px-4 py-3">
-        <div className="flex items-center justify-between gap-4">
-          {/* Left: thumbnails */}
-          <div className="flex items-center gap-3 overflow-x-auto">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 flex-shrink-0">
-              <ArrowLeftRight className="w-4 h-4 text-violet-600" />
-              <span>
-                So sánh ({compareCount}/{maxItems})
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  className="relative group flex-shrink-0"
-                >
-                  <div className="w-12 h-12 rounded-lg overflow-hidden border-2 border-violet-200 dark:border-violet-700">
-                    <img
-                      src={item.productImage}
-                      alt={item.productName}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <button
-                    onClick={() => removeItem(item.id)}
-                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-              {/* Empty slots */}
-              {[...Array(maxItems - compareCount)].map((_, i) => (
-                <div
-                  key={`empty-${i}`}
-                  className="w-12 h-12 rounded-lg border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center flex-shrink-0"
-                >
-                  <span className="text-xs text-slate-300 dark:text-slate-600">+</span>
-                </div>
-              ))}
-            </div>
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl rounded-2xl bg-white/95 dark:bg-[#111520]/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl px-4 py-3">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-white shrink-0">
+            <ArrowLeftRight className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span className="font-mono text-xs">
+              So sánh ({compareCount}/{maxItems})
+            </span>
           </div>
-
-          {/* Right: action */}
-          <Link
-            href="/compare"
-            className="flex-shrink-0 px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 rounded-xl transition-all shadow-lg shadow-violet-500/25"
-          >
-            So sánh ngay
-          </Link>
+          <div className="flex items-center gap-2">
+            {items.map((item) => (
+              <div key={item.id} className="relative group shrink-0">
+                <div className="w-11 h-11 rounded-xl overflow-hidden border-2 border-blue-200 dark:border-blue-800">
+                  <img
+                    src={item.productImage}
+                    alt={item.productName}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <button
+                  onClick={() => removeItem(item.id)}
+                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  aria-label="Xóa khỏi so sánh"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+            {[...Array(Math.max(0, maxItems - compareCount))].map((_, i) => (
+              <div
+                key={`empty-${i}`}
+                className="w-11 h-11 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0"
+              >
+                <span className="text-xs text-slate-300 dark:text-slate-600">+</span>
+              </div>
+            ))}
+          </div>
         </div>
+
+        <Link
+          href="/compare"
+          className="shrink-0 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors shadow-md"
+        >
+          So sánh ngay
+        </Link>
       </div>
     </div>
   );

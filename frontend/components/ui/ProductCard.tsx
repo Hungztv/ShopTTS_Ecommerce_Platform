@@ -1,232 +1,315 @@
 "use client";
 
-import { useState, useRef } from "react";
 import Link from "next/link";
-import { Star, Zap, Store, Sparkles } from "lucide-react";
+import { Star, Store, Eye } from "lucide-react";
 import AddToCartButton from "@/components/ui/AddToCartButton";
 import WishlistButton from "@/components/ui/WishlistButton";
 import CompareButton from "@/components/ui/CompareButton";
+import Tilt3D from "@/components/ui/Tilt3D";
 import { formatPrice } from "@/lib/utils/product-mapper";
+import { useStorefrontUI } from "@/contexts/StorefrontUIContext";
 
 interface ProductCardProps {
-    id: number;
-    name: string;
-    slug?: string;
-    image: string;
-    price: number;
-    originalPrice?: number;
-    rating: number;
-    reviews: number;
-    badge?: "sale" | "new" | "hot";
-    customBadge?: string;
-    category: string;
-    shopName?: string;
-    shopSlug?: string;
+  id: number;
+  name: string;
+  slug?: string;
+  image: string;
+  price: number;
+  originalPrice?: number;
+  rating: number;
+  reviews: number;
+  badge?: "sale" | "new" | "hot";
+  customBadge?: string;
+  category: string;
+  shopName?: string;
+  shopSlug?: string;
+  layout?: "grid" | "list";
+  showDealBar?: boolean;
 }
 
 export default function ProductCard({
-    id,
-    name,
-    slug,
-    image,
-    price,
-    originalPrice,
-    rating,
-    reviews,
-    badge,
-    customBadge,
-    category,
-    shopName,
-    shopSlug,
+  id,
+  name,
+  slug,
+  image,
+  price,
+  originalPrice,
+  rating,
+  reviews,
+  badge,
+  customBadge,
+  category,
+  shopName,
+  shopSlug,
+  layout = "grid",
+  showDealBar = false,
 }: ProductCardProps) {
-    const productUrl = slug ? `/products/${slug}` : `/products/${id}`;
-    const [isHovered, setIsHovered] = useState(false);
-    const cardRef = useRef<HTMLDivElement>(null);
-    const [tiltStyle, setTiltStyle] = useState({ transform: "" });
+  const { openQuickView } = useStorefrontUI();
+  const productUrl = slug ? `/products/${slug}` : `/products/${id}`;
 
-    const discount = originalPrice
-        ? Math.round(((originalPrice - price) / originalPrice) * 100)
-        : 0;
+  const discount =
+    originalPrice && originalPrice > price
+      ? Math.round(((originalPrice - price) / originalPrice) * 100)
+      : 0;
 
-    // 3D Tilt Effect
-    const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-        if (!cardRef.current) return;
-        const rect = cardRef.current.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
-        const rotateX = (y - centerY) / 20;
-        const rotateY = (centerX - x) / 20;
+  const claimedPct = showDealBar ? 45 + ((id * 17) % 45) : 0;
 
-        setTiltStyle({
-            transform: `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.02)`,
-        });
-    };
+  const handleQuickView = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openQuickView({
+      id,
+      name,
+      slug,
+      image,
+      price,
+      originalPrice,
+      rating,
+      reviews,
+      badge,
+      customBadge,
+      category,
+      shopName,
+      shopSlug,
+    });
+  };
 
-    const handleMouseLeave = () => {
-        setIsHovered(false);
-        setTiltStyle({ transform: "" });
-    };
-
+  if (layout === "list") {
     return (
-        <div
-            ref={cardRef}
-            className="card group relative"
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-            style={{
-                ...tiltStyle,
-                transition: isHovered ? "none" : "transform 0.5s ease",
-            }}
-        >
-            {/* Enhanced Badge */}
-            {(customBadge || badge) && (
-                <div className="absolute top-3 left-3 z-10">
-                    <span
-                        className={`badge flex items-center gap-1 ${
-                            customBadge
-                                ? "bg-violet-600 text-white shadow-sm shadow-violet-200 dark:shadow-none"
-                                : badge === "sale"
-                                    ? "badge-sale"
-                                    : badge === "new"
-                                        ? "badge-new"
-                                        : "badge-hot"
-                            }`}
-                    >
-                        {customBadge ? (
-                            <>
-                                <Sparkles className="w-3 h-3" />
-                                {customBadge}
-                            </>
-                        ) : (
-                            <>
-                                {badge === "hot" && <Zap className="w-3 h-3" />}
-                                {badge === "sale" ? `-${discount}%` : badge === "new" ? "Mới" : "Hot"}
-                            </>
-                        )}
-                    </span>
+      <div className="card group flex flex-col sm:flex-row gap-4 p-4">
+        <div className="relative w-full sm:w-48 h-48 rounded-xl overflow-hidden bg-[var(--bg-secondary)] shrink-0">
+          <Link href={productUrl} className="block w-full h-full">
+            <img
+              src={image}
+              alt={name}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              loading="lazy"
+            />
+          </Link>
+          {(customBadge || badge) && (
+            <div className="absolute top-2.5 left-2.5">
+              <span
+                className={`badge ${
+                  customBadge
+                    ? "bg-[#0E1116] text-white"
+                    : badge === "sale"
+                    ? "badge-sale"
+                    : badge === "new"
+                    ? "badge-new"
+                    : "badge-hot"
+                }`}
+              >
+                {customBadge
+                  ? customBadge
+                  : badge === "sale"
+                  ? `-${discount}%`
+                  : badge === "new"
+                  ? "MỚI"
+                  : "HOT"}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap mb-1.5">
+              {category && (
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#868C98]">
+                  {category}
+                </span>
+              )}
+              {shopName && (
+                <Link
+                  href={`/shops/${shopSlug || ""}`}
+                  className="inline-flex items-center gap-1 text-xs text-[#525866] dark:text-[#9CA3AF] hover:text-blue-700 transition-colors"
+                >
+                  <Store className="w-3 h-3" />
+                  {shopName}
+                </Link>
+              )}
+            </div>
+
+            <Link href={productUrl}>
+              <h3 className="font-display font-bold text-base sm:text-lg text-[#0E1116] dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors line-clamp-2">
+                {name}
+              </h3>
+            </Link>
+
+            <div className="flex items-center gap-1.5 mt-2 text-xs text-[#525866] dark:text-[#9CA3AF]">
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <span className="font-mono font-bold text-[#0E1116] dark:text-white tabular-nums">
+                {rating > 0 ? rating.toFixed(1) : "5.0"}
+              </span>
+              <span className="text-[#868C98]">({reviews.toLocaleString()})</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-color)]">
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-mono text-xl font-bold text-[#0E1116] dark:text-white tabular-nums">
+                {formatPrice(price)}
+              </span>
+              {originalPrice && originalPrice > price && (
+                <span className="font-mono text-xs text-[#868C98] line-through tabular-nums">
+                  {formatPrice(originalPrice)}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleQuickView}
+                className="btn-secondary !py-2 !px-3 text-xs"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                Xem nhanh
+              </button>
+              <CompareButton productId={id} variant="icon" className="!w-9 !h-9" />
+              <WishlistButton productId={id} variant="icon" className="!w-9 !h-9" />
+              <div className="w-36">
+                <AddToCartButton productId={id} variant="button" className="!py-2 !text-xs" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Tilt3D maxTilt={5} scale={1.012} glareOpacity={0.12} className="h-full rounded-2xl">
+      <article className="card group relative flex flex-col h-full">
+        {/* Top Left Minimal Badge */}
+        {(customBadge || badge) && (
+          <div className="absolute top-3 left-3 z-10 pointer-events-none">
+            <span
+              className={`badge ${
+                customBadge
+                  ? "bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116]"
+                  : badge === "sale"
+                  ? "badge-sale"
+                  : badge === "new"
+                  ? "badge-new"
+                  : "badge-hot"
+              }`}
+            >
+              {customBadge
+                ? customBadge
+                : badge === "sale"
+                ? `-${discount}%`
+                : badge === "new"
+                ? "MỚI"
+                : "HOT"}
+            </span>
+          </div>
+        )}
+
+        {/* Top Right Wishlist */}
+        <WishlistButton
+          productId={id}
+          variant="icon"
+          className="absolute top-3 right-3 z-10 !w-8 !h-8"
+        />
+
+        {/* Gallery Image Frame */}
+        <div className="relative aspect-[4/3] sm:aspect-square overflow-hidden bg-[var(--bg-secondary)]">
+          <Link href={productUrl} className="block w-full h-full">
+            <img
+              src={image}
+              alt={name}
+              loading="lazy"
+              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+            />
+          </Link>
+
+          {/* Subtle Hover Dock */}
+          <div className="absolute inset-x-2.5 bottom-2.5 z-10 flex items-center gap-1.5 opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+            <button
+              onClick={handleQuickView}
+              className="flex-1 h-8 px-2.5 rounded-lg bg-[#0E1116]/90 dark:bg-white/95 text-white dark:text-[#0E1116] backdrop-blur-md text-[11px] font-semibold hover:bg-blue-700 hover:text-white transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              Xem nhanh
+            </button>
+            <CompareButton productId={id} variant="icon" className="!w-8 !h-8 !rounded-lg" />
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-3.5 sm:p-4 flex flex-col flex-1 justify-between gap-3">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#868C98] truncate">
+                {category || "SHOPTTS"}
+              </span>
+              {shopName && (
+                <Link
+                  href={`/shops/${shopSlug || ""}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#868C98] hover:text-[#0E1116] dark:hover:text-white transition-colors truncate max-w-[100px]"
+                  title={shopName}
+                >
+                  <Store className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{shopName}</span>
+                </Link>
+              )}
+            </div>
+
+            <Link href={productUrl}>
+              <h3 className="font-display font-bold text-sm text-[#0E1116] dark:text-white line-clamp-2 group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors leading-snug min-h-[2.45rem]">
+                {name}
+              </h3>
+            </Link>
+
+            <div className="flex items-center gap-1.5 mt-1.5">
+              <Star className="w-3 h-3 text-amber-500 fill-amber-500 shrink-0" />
+              <span className="font-mono text-[11px] font-bold text-[#0E1116] dark:text-slate-200 tabular-nums">
+                {rating > 0 ? rating.toFixed(1) : "5.0"}
+              </span>
+              <span className="font-mono text-[10px] text-[#868C98] tabular-nums">
+                ({reviews.toLocaleString()})
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 pt-1">
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <span className="font-mono text-base font-bold text-[#0E1116] dark:text-white tabular-nums">
+                {formatPrice(price)}
+              </span>
+              {originalPrice && originalPrice > price && (
+                <span className="font-mono text-[11px] text-[#868C98] line-through tabular-nums">
+                  {formatPrice(originalPrice)}
+                </span>
+              )}
+            </div>
+
+            {showDealBar && (
+              <div className="space-y-1">
+                <div className="h-1 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-red-600"
+                    style={{ width: `${claimedPct}%` }}
+                  />
                 </div>
+                <p className="font-mono text-[10px] text-[#868C98] flex justify-between">
+                  <span>ĐÃ BÁN</span>
+                  <span className="text-red-600 dark:text-red-400 font-bold">
+                    {claimedPct}%
+                  </span>
+                </p>
+              </div>
             )}
 
-            {/* Wishlist Button */}
-            <WishlistButton productId={id} variant="icon" className="absolute top-3 right-3 z-10" />
-
-            {/* Image Container */}
-            <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-slate-100 to-slate-50 dark:from-slate-800 dark:to-slate-900">
-                {/* Gradient overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/5 to-transparent z-[1]" />
-
-                <img
-                    src={image}
-                    alt={name}
-                    className={`w-full h-full object-cover transition-all duration-700 ${isHovered ? "scale-110 brightness-105" : "scale-100"
-                        }`}
-                />
-
-                {/* Quick Actions Overlay */}
-                <div
-                    className={`absolute inset-0 z-[2] bg-gradient-to-t from-black/60 via-black/20 to-transparent flex items-end justify-center pb-6 gap-3 transition-all duration-400 ${isHovered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-                        }`}
-                >
-                    <CompareButton productId={id} variant="icon" />
-                    <AddToCartButton productId={id} variant="icon" />
-                </div>
-
-                {/* Shimmer effect on hover */}
-                <div
-                    className={`absolute inset-0 z-[3] pointer-events-none transition-opacity duration-300 ${isHovered ? "opacity-100" : "opacity-0"
-                        }`}
-                >
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full animate-[shimmer_1.5s_ease-in-out_infinite]" />
-                </div>
-            </div>
-
-            {/* Content */}
-            <div className="p-4 sm:p-5">
-                {/* Category & Shop */}
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <p className="text-xs text-violet-600 dark:text-violet-400 font-semibold uppercase tracking-wider truncate">
-                        {category}
-                    </p>
-                    {shopName && (
-                        <Link
-                            href={`/shops/${shopSlug || ''}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-violet-600 dark:text-slate-400 dark:hover:text-violet-400 transition-colors truncate max-w-[120px]"
-                            title={`Cửa hàng: ${shopName}`}
-                        >
-                            <Store className="w-3 h-3 flex-shrink-0" />
-                            <span className="truncate">{shopName}</span>
-                        </Link>
-                    )}
-                </div>
-
-                {/* Name */}
-                <Link href={productUrl}>
-                    <h3 className="font-bold text-slate-800 dark:text-white mb-3 line-clamp-2 group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors leading-snug cursor-pointer">
-                        {name}
-                    </h3>
-                </Link>
-
-                {/* Rating - Enhanced */}
-                <div className="flex items-center gap-2 mb-3">
-                    <div className="flex items-center gap-0.5">
-                        {[...Array(5)].map((_, i) => (
-                            <Star
-                                key={i}
-                                className={`w-4 h-4 transition-all ${i < Math.floor(rating)
-                                    ? "text-amber-400 fill-amber-400"
-                                    : "text-slate-200 dark:text-slate-700"
-                                    }`}
-                            />
-                        ))}
-                    </div>
-                    <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                        {rating}
-                    </span>
-                    <span className="text-sm text-slate-400">
-                        ({reviews.toLocaleString()})
-                    </span>
-                </div>
-
-                {/* Price - Enhanced with animation */}
-                <div className="flex items-baseline gap-2 flex-wrap">
-                    <span className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
-                        {formatPrice(price)}
-                    </span>
-                    {originalPrice && (
-                        <>
-                            <span className="text-sm text-slate-400 line-through">
-                                {formatPrice(originalPrice)}
-                            </span>
-                            <span className="text-xs font-bold text-rose-500 bg-rose-50 dark:bg-rose-500/10 px-2 py-0.5 rounded-full">
-                                Tiết kiệm {formatPrice(originalPrice - price)}
-                            </span>
-                        </>
-                    )}
-                </div>
-
-                {/* Add to Cart Button */}
-                <div
-                    className={`mt-4 transform transition-all duration-300 ${isHovered
-                        ? "opacity-100 translate-y-0"
-                        : "opacity-0 translate-y-4 pointer-events-none"
-                        }`}
-                >
-                    <AddToCartButton productId={id} variant="button" />
-                </div>
-            </div>
-
-            {/* Card glow effect */}
-            <div
-                className={`absolute inset-0 rounded-[inherit] pointer-events-none transition-opacity duration-500 ${isHovered ? "opacity-100" : "opacity-0"
-                    }`}
-                style={{
-                    boxShadow: "0 0 40px rgba(139, 92, 246, 0.15), 0 0 80px rgba(139, 92, 246, 0.05)",
-                }}
+            <AddToCartButton
+              productId={id}
+              variant="button"
+              className="!py-2 !text-xs !rounded-lg"
             />
+          </div>
         </div>
-    );
+      </article>
+    </Tilt3D>
+  );
 }

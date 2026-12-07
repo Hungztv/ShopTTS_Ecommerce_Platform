@@ -1,166 +1,134 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ArrowRight, Search, Flame, MessageSquare } from "lucide-react";
 import Link from "next/link";
-import { slidersPublicService, Slider } from "@/lib/services/public-api";
+import {
+  slidersPublicService,
+  type Slider,
+  type Product,
+} from "@/lib/services/public-api";
+import FlashSaleCountdown from "@/components/ui/FlashSaleCountdown";
+import HeroStage3D from "@/components/ui/HeroStage3D";
+import { useStorefrontUI } from "@/contexts/StorefrontUIContext";
 
-export default function HeroBanner() {
-    const [sliders, setSliders] = useState<Slider[]>([]);
-    const [currentSlide, setCurrentSlide] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [isTransitioning, setIsTransitioning] = useState(false);
+interface HeroBannerProps {
+  featuredProducts?: Product[];
+}
 
-    // Fetch sliders from API
-    useEffect(() => {
-        const fetchSliders = async () => {
-            const data = await slidersPublicService.getActive();
-            setSliders(data);
-            setLoading(false);
-        };
-        fetchSliders();
-    }, []);
+export default function HeroBanner({ featuredProducts = [] }: HeroBannerProps) {
+  const [sliders, setSliders] = useState<Slider[]>([]);
+  const { openCommandSearch, openChatbot } = useStorefrontUI();
 
-    const slideCount = sliders.length || 1;
+  useEffect(() => {
+    let isMounted = true;
+    slidersPublicService
+      .getActive()
+      .then((data) => {
+        if (isMounted) setSliders(data || []);
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
-    const goToSlide = useCallback((index: number) => {
-        if (isTransitioning) return;
-        setIsTransitioning(true);
-        setCurrentSlide(index);
-        setTimeout(() => setIsTransitioning(false), 700);
-    }, [isTransitioning]);
+  return (
+    <section className="relative bg-[var(--bg-secondary)] border-b border-[var(--border-color)] overflow-hidden">
+      <div className="atelier-grid-bg">
+        <div className="max-w-7xl mx-auto px-4 py-10 sm:py-14 lg:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+            {/* Left Editorial Thesis (7 cols) */}
+            <div className="lg:col-span-7 space-y-6">
+              {/* Quiet Monospace Eyebrow */}
+              <div className="inline-flex items-center gap-3 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 text-[#0E1116] dark:text-white">
+                  <span className="w-2 h-2 rounded-full bg-blue-600" />
+                  SHOPTTS FLAGSHIP
+                </span>
+                <span className="text-slate-300 dark:text-slate-700">/</span>
+                <span>CHÍNH HÃNG · ĐA GIAN HÀNG</span>
+              </div>
 
-    const nextSlide = useCallback(() => {
-        goToSlide((currentSlide + 1) % slideCount);
-    }, [currentSlide, slideCount, goToSlide]);
+              {/* Bold Editorial Headline */}
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] font-extrabold text-[#0E1116] dark:text-white leading-[1.06] tracking-[-0.035em] max-w-2xl">
+                Mua đúng món cần.
+                <br />
+                <span className="text-slate-400 dark:text-slate-500">
+                  Minh bạch từng mức giá.
+                </span>
+              </h1>
 
-    const prevSlide = useCallback(() => {
-        goToSlide((currentSlide - 1 + slideCount) % slideCount);
-    }, [currentSlide, slideCount, goToSlide]);
+              {/* Plain, Grounded Copy */}
+              <p className="text-sm sm:text-base text-[#525866] dark:text-[#A1A7B3] leading-relaxed max-w-xl">
+                Tập hợp các gian hàng xác thực với công cụ so sánh trực tiếp, tìm kiếm tức thì và tư vấn theo ngân sách — không quảng cáo rườm rà.
+              </p>
 
-    // Auto rotate
-    useEffect(() => {
-        if (sliders.length <= 1) return;
-        const interval = setInterval(nextSlide, 5000);
-        return () => clearInterval(interval);
-    }, [nextSlide, sliders.length]);
+              {/* Primary & Secondary Actions */}
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link href="/products" className="btn-primary text-sm px-6 py-3.5">
+                  Khám phá danh mục
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
 
-    // Loading skeleton
-    if (loading) {
-        return (
-            <section className="relative w-full h-[clamp(160px,30vw,320px)] bg-gradient-to-r from-slate-200 to-slate-300 animate-pulse" />
-        );
-    }
-
-    // No sliders — fallback
-    if (sliders.length === 0) {
-        return (
-            <section className="relative w-full h-[clamp(160px,30vw,320px)] gradient-hero flex items-center justify-center">
-                <div className="text-center text-white px-4">
-                    <h1 className="text-2xl md:text-4xl lg:text-5xl font-extrabold mb-3">
-                        Chào mừng đến với Shop TTS
-                    </h1>
-                    <p className="text-base md:text-lg text-white/80 mb-5 max-w-2xl mx-auto">
-                        Hàng ngàn sản phẩm chính hãng với mức giá ưu đãi
-                    </p>
-                    <Link
-                        href="/products"
-                        className="inline-flex items-center gap-2 px-6 py-3 bg-white text-violet-600 rounded-xl font-semibold hover:bg-violet-50 transition-colors text-base"
-                    >
-                        Mua sắm ngay
-                    </Link>
-                </div>
-            </section>
-        );
-    }
-
-    return (
-        <section className="relative w-full h-[clamp(160px,30vw,320px)] overflow-hidden bg-black group">
-            {/* Slides */}
-            {sliders.map((slider, index) => (
-                <div
-                    key={slider.id}
-                    className={`absolute inset-0 transition-all duration-700 ease-in-out ${index === currentSlide
-                        ? "opacity-100 scale-100"
-                        : "opacity-0 scale-105"
-                        }`}
+                <button
+                  onClick={openCommandSearch}
+                  className="btn-secondary text-sm px-5 py-3.5"
                 >
-                    {/* Image — full cover, auto scale, clickable if link exists */}
-                    {slider.link ? (
-                        <Link href={slider.link} className="block w-full h-full">
-                            <img
-                                src={slider.image}
-                                alt={slider.title || slider.name}
-                                className="w-full h-full object-cover object-center"
-                                loading={index === 0 ? "eager" : "lazy"}
-                            />
-                        </Link>
-                    ) : (
-                        <img
-                            src={slider.image}
-                            alt={slider.title || slider.name}
-                            className="w-full h-full object-cover object-center"
-                            loading={index === 0 ? "eager" : "lazy"}
-                        />
-                    )}
-                </div>
-            ))}
+                  <Search className="w-4 h-4 text-slate-400" />
+                  <span>Tìm nhanh</span>
+                  <kbd className="ml-1 px-1.5 py-0.5 text-[10px] font-mono rounded bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                    ⌘K
+                  </kbd>
+                </button>
 
-            {/* Navigation Arrows */}
-            {sliders.length > 1 && (
-                <>
-                    <button
-                        onClick={prevSlide}
-                        className="absolute left-3 md:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 md:w-12 md:h-12 rounded-full bg-black/30 backdrop-blur-sm text-white hover:bg-black/50 transition-all flex items-center justify-center opacity-0 hover:opacity-100 group-hover:opacity-100 focus:opacity-100"
-                        style={{ opacity: 0.6 }}
-                    >
-                        <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
-                    </button>
-                    <button
-                        onClick={nextSlide}
-                        className="absolute right-3 md:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 md:w-12 md:h-12 rounded-full bg-black/30 backdrop-blur-sm text-white hover:bg-black/50 transition-all flex items-center justify-center opacity-0 hover:opacity-100 group-hover:opacity-100 focus:opacity-100"
-                        style={{ opacity: 0.6 }}
-                    >
-                        <ChevronRight className="w-5 h-5 md:w-6 md:h-6" />
-                    </button>
-                </>
-            )}
+                <button
+                  onClick={() =>
+                    openChatbot("Tư vấn giúp tôi chọn sản phẩm phù hợp nhất theo ngân sách")
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-3 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Hỏi trợ lý
+                </button>
+              </div>
 
-            {/* Floating Trust Badges - desktop only */}
-            <div className="hidden xl:block absolute bottom-10 left-0 right-0 z-10 pointer-events-none">
-                <div className="max-w-7xl mx-auto px-8 flex justify-center gap-4">
-                    {[
-                        { icon: "🚚", text: "Giao hàng nhanh" },
-                        { icon: "💯", text: "Chính hãng 100%" },
-                        { icon: "🔄", text: "Đổi trả 30 ngày" },
-                        { icon: "💳", text: "Thanh toán an toàn" },
-                    ].map((b, i) => (
-                        <div
-                            key={i}
-                            className="flex items-center gap-2 px-3 py-2 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-white text-xs font-medium pointer-events-auto"
-                        >
-                            <span>{b.icon}</span>
-                            <span>{b.text}</span>
-                        </div>
-                    ))}
-                </div>
+              {/* Minimal Live Flash Sale Strip */}
+              <div className="pt-4 border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-4 max-w-xl">
+                <Link
+                  href="/deals"
+                  className="group inline-flex items-center gap-3"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+                    <Flame className="w-3.5 h-3.5" />
+                    Flash Sale
+                  </span>
+                  <FlashSaleCountdown compact />
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors inline-flex items-center gap-1">
+                    Giảm đến 50%
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                  </span>
+                </Link>
+              </div>
             </div>
 
-            {/* Dots Navigation */}
-            {sliders.length > 1 && (
-                <div className="absolute bottom-4 md:bottom-6 left-1/2 -translate-x-1/2 flex gap-2 z-20">
-                    {sliders.map((_, idx) => (
-                        <button
-                            key={idx}
-                            onClick={() => goToSlide(idx)}
-                            className={`h-2 rounded-full transition-all duration-300 ${currentSlide === idx
-                                ? "w-8 bg-white shadow-lg"
-                                : "w-2 bg-white/50 hover:bg-white/80"
-                                }`}
-                        />
-                    ))}
-                </div>
-            )}
-        </section>
-    );
+            {/* Right Interactive 3D Stage (5 cols) */}
+            <div className="lg:col-span-5">
+              <HeroStage3D featuredProducts={featuredProducts} sliders={sliders} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Single Hairline Specification Strip (Replaces Cliché 4-Card Trust Grid) */}
+      <div className="border-t border-[var(--border-color)] bg-[var(--bg-primary)]">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#525866] dark:text-[#9CA3AF]">
+          <span>01 · FREESHIP ĐƠN TỪ 500.000Đ</span>
+          <span>02 · 100% GIAN HÀNG XÁC THỰC</span>
+          <span>03 · ĐỔI TRẢ MINH BẠCH 30 NGÀY</span>
+          <span>04 · TRẢ GÓP 0% LÃI SUẤT</span>
+        </div>
+      </div>
+    </section>
+  );
 }

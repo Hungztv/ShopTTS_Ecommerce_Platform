@@ -1,157 +1,180 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { Flame, Tag, Clock, ArrowRight, Loader2 } from "lucide-react";
+import { Tag, ArrowRight, Loader2 } from "lucide-react";
 import { productsPublicService, type Product } from "@/lib/services/public-api";
 import ProductCard from "@/components/ui/ProductCard";
+import FlashSaleCountdown from "@/components/ui/FlashSaleCountdown";
+import VoucherVault from "@/components/ui/VoucherVault";
 import { mapProduct, calculateDiscount } from "@/lib/utils/product-mapper";
 
 export default function DealsPage() {
-    const [products, setProducts] = useState<Product[]>([]);
-    const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"discount" | "price">("discount");
 
-    useEffect(() => {
-        const fetchDeals = async () => {
-            setIsLoading(true);
-            try {
-                // Lấy các sản phẩm có giảm giá (capitalPrice > price)
-                const data = await productsPublicService.getAll({ pageSize: 50 });
-                const dealsProducts = data.items.filter(
-                    (p) => p.capitalPrice && p.capitalPrice > p.price
-                );
-                setProducts(dealsProducts);
-            } catch (error) {
-                console.error("Error fetching deals:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchDeals();
-    }, []);
+  useEffect(() => {
+    const fetchDeals = async () => {
+      setIsLoading(true);
+      try {
+        const data = await productsPublicService.getAll({ pageSize: 50 });
+        const dealsProducts = data.items.filter(
+          (p) => p.capitalPrice && p.capitalPrice > p.price
+        );
+        setProducts(dealsProducts.length > 0 ? dealsProducts : data.items.slice(0, 12));
+      } catch (error) {
+        console.error("Error fetching deals:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchDeals();
+  }, []);
 
-    return (
-        <div className="min-h-screen">
-            {/* Hero Section */}
-            <div className="relative bg-gradient-to-br from-rose-500 via-pink-500 to-orange-400 overflow-hidden">
-                <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg%20width%3D%2260%22%20height%3D%2260%22%20viewBox%3D%220%200%2060%2060%22%20xmlns%3D%22http://www.w3.org/2000/svg%22%3E%3Cg%20fill%3D%22none%22%20fill-rule%3D%22evenodd%22%3E%3Cg%20fill%3D%22%23ffffff%22%20fill-opacity%3D%220.1%22%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2230%22%20r%3D%224%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')] opacity-30" />
-                <div className="max-w-7xl mx-auto px-4 py-12 sm:py-16 relative z-10">
-                    <div className="text-center">
-                        <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-sm rounded-full mb-4">
-                            <Flame className="w-5 h-5 text-yellow-300 animate-pulse" />
-                            <span className="text-white font-semibold text-sm">
-                                Ưu đãi hot nhất
-                            </span>
-                        </div>
-                        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white mb-4">
-                            🔥 Flash Sale
-                        </h1>
-                        <p className="text-white/90 text-lg max-w-2xl mx-auto mb-6">
-                            Săn deal khủng - Giảm giá sốc lên đến 50%! Số lượng có hạn, nhanh
-                            tay kẻo lỡ!
-                        </p>
-                        <div className="flex items-center justify-center gap-6">
-                            <div className="flex items-center gap-2 text-white/90">
-                                <Clock className="w-5 h-5" />
-                                <span className="text-sm">Cập nhật mỗi ngày</span>
-                            </div>
-                            <div className="flex items-center gap-2 text-white/90">
-                                <Tag className="w-5 h-5" />
-                                <span className="text-sm">{products.length} sản phẩm</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => {
+      if (p.categoryName) set.add(p.categoryName);
+    });
+    return Array.from(set);
+  }, [products]);
 
-            {/* Products Grid */}
-            <div className="max-w-7xl mx-auto px-4 py-8 sm:py-12">
-                {isLoading ? (
-                    <div className="flex flex-col items-center justify-center py-20">
-                        <Loader2 className="w-10 h-10 text-rose-500 animate-spin mb-4" />
-                        <p className="text-slate-500">Đang tải ưu đãi...</p>
-                    </div>
-                ) : products.length === 0 ? (
-                    <div className="text-center py-20">
-                        <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-6">
-                            <Tag className="w-10 h-10 text-slate-400" />
-                        </div>
-                        <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">
-                            Chưa có ưu đãi
-                        </h2>
-                        <p className="text-slate-500 dark:text-slate-400 mb-6">
-                            Hiện tại chưa có sản phẩm giảm giá. Hãy quay lại sau nhé!
-                        </p>
-                        <Link
-                            href="/products"
-                            className="inline-flex items-center gap-2 px-6 py-3 bg-violet-600 hover:bg-violet-700 text-white font-semibold rounded-xl transition-colors"
-                        >
-                            Xem tất cả sản phẩm
-                            <ArrowRight className="w-4 h-4" />
-                        </Link>
-                    </div>
-                ) : (
-                    <>
-                        {/* Stats Bar */}
-                        <div className="flex flex-wrap items-center justify-between gap-4 mb-8 p-4 bg-rose-50 dark:bg-rose-900/20 rounded-2xl">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-rose-500 flex items-center justify-center">
-                                    <Flame className="w-5 h-5 text-white" />
-                                </div>
-                                <div>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                                        Tổng sản phẩm
-                                    </p>
-                                    <p className="font-bold text-slate-800 dark:text-white">
-                                        {products.length} deals
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="text-right">
-                                <p className="text-sm text-slate-500 dark:text-slate-400">
-                                    Giảm cao nhất
-                                </p>
-                                <p className="font-bold text-rose-600">
-                                    {products.length > 0
-                                        ? Math.max(
-                                            ...products.map((p) =>
-                                                calculateDiscount(p.capitalPrice || 0, p.price)
-                                            )
-                                        )
-                                        : 0}
-                                    %
-                                </p>
-                            </div>
-                        </div>
+  const filteredProducts = useMemo(() => {
+    const list =
+      selectedCategory === "all"
+        ? [...products]
+        : products.filter((p) => p.categoryName === selectedCategory);
 
-                        {/* Products Grid */}
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
-                            {products.map((product) => (
-                                <ProductCard key={product.id} {...mapProduct(product)} />
-                            ))}
-                        </div>
-                    </>
-                )}
-            </div>
+    if (sortBy === "discount") {
+      return list.sort(
+        (a, b) =>
+          calculateDiscount(b.capitalPrice || 0, b.price) -
+          calculateDiscount(a.capitalPrice || 0, a.price)
+      );
+    }
+    return list.sort((a, b) => a.price - b.price);
+  }, [products, selectedCategory, sortBy]);
 
-            {/* CTA Section */}
-            <div className="bg-gradient-to-r from-violet-600 to-purple-600 py-12">
-                <div className="max-w-4xl mx-auto px-4 text-center">
-                    <h2 className="text-2xl sm:text-3xl font-bold text-white mb-4">
-                        Không tìm thấy deal ưng ý?
-                    </h2>
-                    <p className="text-white/90 mb-6">
-                        Khám phá toàn bộ bộ sưu tập sản phẩm của chúng tôi
-                    </p>
-                    <Link
-                        href="/products"
-                        className="inline-flex items-center gap-2 px-8 py-4 bg-white text-violet-600 font-bold rounded-xl hover:bg-violet-50 transition-colors"
-                    >
-                        Xem tất cả sản phẩm
-                        <ArrowRight className="w-5 h-5" />
-                    </Link>
-                </div>
-            </div>
+  const maxDiscount =
+    products.length > 0
+      ? Math.max(...products.map((p) => calculateDiscount(p.capitalPrice || 0, p.price)))
+      : 0;
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-secondary)]">
+      {/* Architectural Dark Header */}
+      <div className="bg-[#0E1116] text-white border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 py-12 sm:py-14 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+          <div className="max-w-2xl space-y-2.5">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-red-500">
+              LIVE FLASH DROP · SHOPTTS
+            </p>
+            <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-[-0.03em]">
+              Flash Sale hôm nay
+            </h1>
+            <p className="text-slate-400 text-sm sm:text-base">
+              Giảm trực tiếp đến{" "}
+              <strong className="font-mono text-white">
+                {maxDiscount > 0 ? `${maxDiscount}%` : "50%"}
+              </strong>{" "}
+              cho các mẫu tuyển chọn. Số lượng cập nhật theo khung giờ.
+            </p>
+          </div>
+
+          <div className="flex flex-col items-start lg:items-end gap-2 shrink-0">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">
+              KẾT THÚC SAU
+            </span>
+            <FlashSaleCountdown dark />
+          </div>
         </div>
-    );
+      </div>
+
+      <VoucherVault />
+
+      <div className="max-w-7xl mx-auto px-4 pb-16 pt-2">
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-20">
+            <Loader2 className="w-8 h-8 text-[#0E1116] dark:text-white animate-spin mb-3" />
+            <p className="text-sm text-[#868C98]">Đang tải danh sách ưu đãi...</p>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="text-center py-20 card">
+            <Tag className="w-9 h-9 text-[#868C98] mx-auto mb-4" />
+            <h2 className="font-display text-xl font-bold text-[#0E1116] dark:text-white mb-2">
+              Chưa có ưu đãi Flash Sale
+            </h2>
+            <p className="text-sm text-[#525866] dark:text-[#9CA3AF] mb-6">
+              Khám phá toàn bộ sản phẩm đang mở bán trên ShopTTS.
+            </p>
+            <Link href="/products" className="btn-primary text-sm">
+              Xem tất cả sản phẩm
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button
+                  onClick={() => setSelectedCategory("all")}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+                    selectedCategory === "all"
+                      ? "bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116]"
+                      : "bg-[var(--bg-primary)] border border-[var(--border-color)] text-[#525866] dark:text-[#9CA3AF]"
+                  }`}
+                >
+                  Tất cả ({products.length})
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+                      selectedCategory === cat
+                        ? "bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116]"
+                        : "bg-[var(--bg-primary)] border border-[var(--border-color)] text-[#525866] dark:text-[#9CA3AF] hover:border-[#0E1116]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex items-center p-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-semibold shrink-0 self-start">
+                <button
+                  onClick={() => setSortBy("discount")}
+                  className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                    sortBy === "discount"
+                      ? "bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116]"
+                      : "text-[#868C98]"
+                  }`}
+                >
+                  Giảm sâu nhất
+                </button>
+                <button
+                  onClick={() => setSortBy("price")}
+                  className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                    sortBy === "price"
+                      ? "bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116]"
+                      : "text-[#868C98]"
+                  }`}
+                >
+                  Giá thấp nhất
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {filteredProducts.map((product) => (
+                <ProductCard key={product.id} {...mapProduct(product)} showDealBar />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }

@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { ShoppingCart, Check, Loader2, LogIn } from "lucide-react";
+import { ShoppingBag, Check, Loader2, LogIn } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStorefrontUI } from "@/contexts/StorefrontUIContext";
 import { toast } from "sonner";
 import Link from "next/link";
 
 interface AddToCartButtonProps {
   productId: number;
   quantity?: number;
-  /** "icon" = nút tròn nhỏ, "button" = nút full-width */
   variant?: "icon" | "button";
   className?: string;
 }
@@ -23,8 +23,9 @@ export default function AddToCartButton({
 }: AddToCartButtonProps) {
   const { addItem, isInCart } = useCart();
   const { isAuthenticated } = useAuth();
-  const [isAdding, setIsAdding] = useState<boolean>(false);
-  const [justAdded, setJustAdded] = useState<boolean>(false);
+  const { openCartDrawer } = useStorefrontUI();
+  const [isAdding, setIsAdding] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
 
   const alreadyInCart = isInCart(productId);
 
@@ -45,23 +46,27 @@ export default function AddToCartButton({
 
     if (success) {
       setJustAdded(true);
-      toast.success("Đã thêm vào giỏ hàng!");
+      toast.success("Đã thêm vào giỏ hàng", {
+        action: {
+          label: "Xem giỏ",
+          onClick: () => openCartDrawer(),
+        },
+      });
       setTimeout(() => setJustAdded(false), 2000);
     } else {
       toast.error("Không thể thêm vào giỏ hàng");
     }
   };
 
-  // --- ICON VARIANT ---
   if (variant === "icon") {
     if (!isAuthenticated) {
       return (
         <Link
           href="/login"
-          className={`w-12 h-12 rounded-xl flex items-center justify-center bg-gradient-to-br from-violet-600 to-purple-700 text-white hover:scale-110 transition-all shadow-xl ${className}`}
+          className={`w-9 h-9 rounded-lg flex items-center justify-center bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116] hover:bg-blue-700 hover:text-white transition-colors ${className}`}
           title="Đăng nhập để thêm vào giỏ"
         >
-          <LogIn className="w-5 h-5" />
+          <LogIn className="w-4 h-4" />
         </Link>
       );
     }
@@ -70,32 +75,31 @@ export default function AddToCartButton({
       <button
         onClick={handleAddToCart}
         disabled={isAdding}
-        className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all shadow-xl ${
+        className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
           justAdded || alreadyInCart
-            ? "bg-emerald-500 text-white scale-110"
-            : "bg-gradient-to-br from-violet-600 to-purple-700 text-white hover:scale-110"
+            ? "bg-emerald-700 text-white"
+            : "bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116] hover:bg-blue-700 hover:text-white"
         } ${className}`}
         title={alreadyInCart ? "Đã có trong giỏ" : "Thêm vào giỏ"}
       >
         {isAdding ? (
-          <Loader2 className="w-5 h-5 animate-spin" />
+          <Loader2 className="w-4 h-4 animate-spin" />
         ) : justAdded || alreadyInCart ? (
-          <Check className="w-5 h-5" />
+          <Check className="w-4 h-4" />
         ) : (
-          <ShoppingCart className="w-5 h-5" />
+          <ShoppingBag className="w-4 h-4" />
         )}
       </button>
     );
   }
 
-  // --- BUTTON VARIANT ---
   if (!isAuthenticated) {
     return (
       <Link
         href="/login"
-        className={`w-full flex items-center justify-center gap-2 btn-primary py-3 text-sm ${className}`}
+        className={`w-full flex items-center justify-center gap-1.5 py-2.5 text-sm font-semibold rounded-xl bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116] hover:bg-blue-700 dark:hover:bg-blue-600 dark:hover:text-white transition-colors ${className}`}
       >
-        <LogIn className="w-4 h-4" />
+        <LogIn className="w-3.5 h-3.5" />
         Đăng nhập để mua
       </Link>
     );
@@ -105,25 +109,25 @@ export default function AddToCartButton({
     <button
       onClick={handleAddToCart}
       disabled={isAdding}
-      className={`w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold rounded-xl transition-all ${
+      className={`w-full flex items-center justify-center gap-1.5 py-2.5 text-sm font-semibold rounded-xl transition-colors cursor-pointer ${
         justAdded || alreadyInCart
-          ? "bg-emerald-500 text-white"
-          : "bg-gradient-to-r from-violet-600 to-purple-600 text-white hover:from-violet-700 hover:to-purple-700"
+          ? "bg-emerald-700 text-white"
+          : "bg-[#0E1116] dark:bg-white text-white dark:text-[#0E1116] hover:bg-blue-700 dark:hover:bg-blue-600 dark:hover:text-white"
       } disabled:opacity-70 ${className}`}
     >
       {isAdding ? (
         <>
-          <Loader2 className="w-4 h-4 animate-spin" />
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
           Đang thêm...
         </>
       ) : justAdded || alreadyInCart ? (
         <>
-          <Check className="w-4 h-4" />
-          {alreadyInCart ? "Đã có trong giỏ" : "Đã thêm!"}
+          <Check className="w-3.5 h-3.5" />
+          {alreadyInCart ? "Đã trong giỏ" : "Đã thêm"}
         </>
       ) : (
         <>
-          <ShoppingCart className="w-4 h-4" />
+          <ShoppingBag className="w-3.5 h-3.5" />
           Thêm vào giỏ
         </>
       )}

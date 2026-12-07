@@ -1,57 +1,99 @@
-import Link from 'next/link';
+import Link from "next/link";
 import HeroBanner from "@/components/ui/HeroBanner";
 import CategoryNav from "@/components/ui/CategoryNav";
-import { ArrowRight } from "lucide-react";
-import { productsPublicService } from "@/lib/services/public-api";
-import DynamicHomeSections from './components/DynamicHomeSections';
+import VoucherVault from "@/components/ui/VoucherVault";
+import Reveal from "@/components/ui/Reveal";
+import { ArrowRight, Store } from "lucide-react";
+import {
+  productsPublicService,
+  shopsPublicService,
+} from "@/lib/services/public-api";
+import DynamicHomeSections from "./components/DynamicHomeSections";
+import FeaturedShopsSection from "./components/FeaturedShopsSection";
+
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [flashRes, trendingRes, newRes] = await Promise.all([
-    // Initial Flash Sale: sản phẩm giá tốt
-    productsPublicService.getAll({ pageSize: 8, sortBy: 'price', sortOrder: 'asc' }),
-    // Initial Xu hướng: trang 2
+  const [flashRes, trendingRes, newRes, shopsRes] = await Promise.all([
+    productsPublicService.getAll({
+      pageSize: 8,
+      sortBy: "price",
+      sortOrder: "asc",
+    }),
     productsPublicService.getAll({ pageSize: 8, page: 2 }),
-    // Initial Hàng mới về: ngày tạo mới nhất
-    productsPublicService.getAll({ pageSize: 8, sortBy: 'createdAt', sortOrder: 'desc' }),
+    productsPublicService.getAll({
+      pageSize: 8,
+      sortBy: "createdAt",
+      sortOrder: "desc",
+    }),
+    shopsPublicService.getAll(),
   ]);
 
   const flashDeals = flashRes.items || [];
   const trendingProducts = trendingRes.items || [];
   const newArrivals = newRes.items || [];
+  const featuredShops = shopsRes || [];
+
+  const stageProducts =
+    newArrivals.length > 0
+      ? newArrivals.slice(0, 3)
+      : flashDeals.slice(0, 3);
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-900">
-      {/* Hero Banner Slider */}
-      <HeroBanner />
+    <div className="bg-[var(--bg-secondary)]">
+      {/* Editorial Hero + Interactive 3D Stage */}
+      <HeroBanner featuredProducts={stageProducts} />
 
-      {/* Category Navigation */}
+      {/* Minimal Category Rail */}
       <CategoryNav />
 
-      {/* Dynamic Personalized Home Sections (AI Recommendation, Flash Sale, New Arrivals, Trending, Recently Viewed) */}
+      {/* 3D Tactile Voucher Strip */}
+      <Reveal>
+        <VoucherVault />
+      </Reveal>
+
+      {/* Dynamic Storefront Sections */}
       <DynamicHomeSections
         initialFlashDeals={flashDeals}
         initialTrending={trendingProducts}
         initialNewArrivals={newArrivals}
       />
 
-      {/* Footer CTA */}
-      <section className="py-10 bg-gradient-to-r from-violet-600 to-purple-600">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <h2 className="text-2xl md:text-3xl font-bold text-white mb-3">
-            Khám phá hàng ngàn sản phẩm chính hãng
-          </h2>
-          <p className="text-violet-200 mb-6 max-w-xl mx-auto">
-            Miễn phí vận chuyển cho đơn hàng từ 500.000đ. Đổi trả dễ dàng trong 30 ngày.
-          </p>
-          <Link
-            href="/products"
-            className="inline-flex items-center gap-2 px-8 py-3.5 bg-white text-violet-600 rounded-xl font-semibold hover:bg-violet-50 transition-colors shadow-lg"
-          >
-            Xem tất cả sản phẩm
-            <ArrowRight className="w-5 h-5" />
-          </Link>
-        </div>
-      </section>
+      {/* Verified Partner Shops with 3D Tilt */}
+      <Reveal>
+        <FeaturedShopsSection shops={featuredShops} />
+      </Reveal>
+
+      {/* Architectural Split Closing Band (Light/Paper — no dark-box stacking) */}
+      <Reveal>
+        <section className="py-12 border-t border-[var(--border-color)] bg-[var(--bg-primary)]">
+          <div className="max-w-7xl mx-auto px-4">
+            <div className="grid md:grid-cols-12 gap-8 items-end">
+              <div className="md:col-span-8 space-y-2.5">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#868C98]">
+                  DÀNH CHO NHÀ BÁN HÀNG & ĐỐI TÁC
+                </p>
+                <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#0E1116] dark:text-white tracking-[-0.03em] leading-tight">
+                  Đưa gian hàng của bạn tiếp cận hàng triệu khách mua thực.
+                </h2>
+                <p className="text-sm text-[#525866] dark:text-[#9CA3AF] max-w-xl">
+                  Không phí duy trì cố định, đối soát minh bạch qua hệ thống Ví Người Bán và công cụ phân tích đơn hàng thời gian thực.
+                </p>
+              </div>
+              <div className="md:col-span-4 flex flex-wrap md:justify-end gap-3">
+                <Link href="/products" className="btn-secondary text-sm">
+                  Xem toàn bộ sản phẩm
+                </Link>
+                <Link href="/account/shop-registration" className="btn-primary text-sm">
+                  <Store className="w-4 h-4" />
+                  Mở Shop ngay
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </Reveal>
     </div>
   );
 }

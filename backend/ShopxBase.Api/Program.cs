@@ -343,7 +343,9 @@ builder.Services.AddCors(options =>
             policy.WithOrigins(
                     "http://localhost:3000",                  // Cho phép Localhost
                     "https://shop-vibe-frontend.vercel.app",  // ⚠️ Thay bằng link Vercel của bạn
-                    "https://shop-tts-v1.vercel.app"          // Thêm các domain khác nếu có
+                    "https://shop-tts-v1.vercel.app",         // Domain bản v1
+                    "https://shop-tts-ecommerce-platform.vercel.app",
+                    "https://shop-tts-ecommerce-platform-hungztvs-projects.vercel.app"
                 )
                 .AllowAnyHeader()
                 .AllowAnyMethod()
